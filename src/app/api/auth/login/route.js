@@ -6,7 +6,6 @@
 
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import sql from '@/lib/db.js';
 import {
   createSession,
   verifyPassword,
@@ -15,6 +14,7 @@ import {
 import { validateEmail, checkRateLimit } from '@/lib/validation.js';
 import { errorResponse, successResponse, validationErrorResponse } from '@/lib/api-response.js';
 import { logAuditAction } from '@/lib/rbac.js';
+import { getUserByEmail } from '@/lib/db-helpers.js';
 
 const SESSION_COOKIE_NAME = 'session_id';
 const CSRF_COOKIE_NAME = 'csrf_token';
@@ -53,16 +53,16 @@ export async function POST(request) {
       return errorResponse('Invalid credentials', 401);
     }
     
-    // Get user from database
-    const result = await sql`
-      SELECT id, email, password_hash, first_name, last_name, 
-             avatar_url, role, status, two_factor_enabled
-      FROM users
-      WHERE email = ${email.toLowerCase()} AND deleted_at IS NULL
-      LIMIT 1
-    `;
+    // Get user from database with retry logic
+    let result;
+    try {
+      result = await getUserByEmail(email);
+    } catch (err) {
+      console.error('Database connection failed:', err);
+      return errorResponse('Service temporarily unavailable. Please try again.', 503);
+    }
     
-    if (result.length === 0) {
+    if (result?.length === 0 || !result) {
       // Don't reveal if email exists
       return errorResponse('Invalid credentials', 401);
     }

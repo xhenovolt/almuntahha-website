@@ -1,40 +1,53 @@
 /**
- * Learner Dashboard Page
- * Shows enrolled courses, resume learning, and progress tracking
+ * Main Dashboard Page (Phase 1 LMS)
+ * Routes to correct dashboard based on user role
  */
 
 import { redirect } from 'next/navigation';
-import { cookies } from 'next/headers';
-import DashboardClient from './DashboardClient';
+import { createClient } from '@supabase/supabase-js';
 
-// Verify authentication server-side
-async function getSessionUser() {
+async function getDashboardForUser() {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY
+  );
+
   try {
-    const cookieStore = await cookies();
-    const sessionId = cookieStore.get('session_id')?.value;
-
-    if (!sessionId) {
-      return null;
+    const { data: { user } } = await supabase.auth.getUser();
+    
+    if (!user) {
+      redirect('/lms/auth/login');
     }
 
-    // Validate session (you might want to call your auth API)
-    return { sessionId };
-  } catch {
-    return null;
+    // Get user role from database
+    const { data: userData } = await supabase
+      .from('users')
+      .select('role')
+      .eq('id', user.id)
+      .single();
+
+    const userRole = userData?.role || 'learner';
+
+    // Route based on role
+    if (userRole === 'super_admin' || userRole === 'admin') {
+      redirect('/cms/admin/dashboard');
+    } else if (userRole === 'instructor') {
+      redirect('/lms/teacher/dashboard');
+    } else {
+      redirect('/lms/learner/dashboard');
+    }
+  } catch (error) {
+    console.error('Error getting user dashboard:', error);
+    redirect('/lms/auth/login');
   }
 }
 
 export const metadata = {
-  title: 'My Learning Dashboard | Al-Muntahha',
-  description: 'Track your Islamic learning progress and continue your courses.'
+  title: 'Dashboard | Al-Muntahha LMS',
+  description: 'Your personalized learning dashboard'
 };
 
 export default async function DashboardPage() {
-  const session = await getSessionUser();
-
-  if (!session) {
-    redirect('/auth/login?redirectTo=/dashboard');
-  }
-
-  return <DashboardClient />;
+  await getDashboardForUser();
+  return null;
 }

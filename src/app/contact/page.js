@@ -69,7 +69,7 @@ export default function ContactPage() {
               <div>
                 <h3 className="font-bold text-slate-900 dark:text-white mb-1">Address</h3>
                 <p className="text-gray-600 dark:text-gray-300">
-                  {!loading && orgInfo?.address_en ? orgInfo.address_en : 'Organization Address'}
+                  {!loading && orgInfo?.address_en ? orgInfo.address_en : 'Bukyaye, Nakalama, Iganga'}
                 </p>
               </div>
             </div>

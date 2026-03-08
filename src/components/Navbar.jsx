@@ -4,24 +4,45 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Menu, X, Moon, Sun, LogOut, User, LogIn, ChevronDown } from 'lucide-react';
 import { useTheme } from 'next-themes';
-import { useCurrentSession, switchSession, logout, getAllSessions } from '@/lib/multi-user-session';
+import { getCurrentAuthUser, signOut as supabaseSignOut } from '@/lib/supabase-auth';
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
-  const [showSessionsMenu, setShowSessionsMenu] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
   const { theme, setTheme } = useTheme();
-  const { session, loading } = useCurrentSession();
-  const [allSessions, setAllSessions] = useState([]);
 
+  // Check auth state on mount
   useEffect(() => {
     setMounted(true);
-    const sessions = getAllSessions();
-    setAllSessions(sessions);
+    checkAuthState();
+
+    // Subscribe to auth changes
+    const checkInterval = setInterval(checkAuthState, 2000);
+    return () => clearInterval(checkInterval);
   }, []);
 
+  const checkAuthState = async () => {
+    try {
+      const authUser = await getCurrentAuthUser();
+      setUser(authUser);
+    } catch (error) {
+      console.error('Error checking auth state:', error);
+      setUser(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const toggleMenu = () => setIsOpen(!isOpen);
+
+  // Get user display name from Supabase user data
+  const getUserDisplayName = () => {
+    if (!user) return '';
+    return user.user_metadata?.full_name || user.email?.split('@')[0] || 'User';
+  };
 
   // Get avatar initials
   const getInitials = (name) => {
@@ -33,22 +54,20 @@ export default function Navbar() {
       .slice(0, 2) || 'U';
   };
 
-  // Get other sessions
-  const otherSessions = allSessions.filter(s => !session || s.sessionId !== session.sessionId);
-
-  // Handle logout
-  const handleLogout = async () => {
-    await logout();
-    setShowUserMenu(false);
-    window.location.reload();
+  // Handle sign out
+  const handleSignOut = async () => {
+    try {
+      await supabaseSignOut();
+      setUser(null);
+      setShowUserMenu(false);
+      window.location.href = '/';
+    } catch (error) {
+      console.error('Error signing out:', error);
+    }
   };
 
-  // Handle session switch
-  const handleSwitchSession = (sessionId) => {
-    switchSession(sessionId);
-    setShowSessionsMenu(false);
-    window.location.reload();
-  };
+  const displayName = getUserDisplayName();
+  const initials = getInitials(displayName);
 
   return (
     <nav className="sticky top-0 z-50 bg-white dark:bg-slate-950 shadow-lg border-b border-amber-200 dark:border-amber-700">
@@ -98,99 +117,46 @@ export default function Navbar() {
 
             {/* User Account Section */}
             {mounted && !loading ? (
-              session ? (
-                // User is signed in - show avatar with dropdown
+              user ? (
+                // User is signed in - show user profile dropdown
                 <div className="relative hidden sm:block">
                   <button
-                    onClick={() => {
-                      setShowUserMenu(!showUserMenu);
-                      setShowSessionsMenu(false);
-                    }}
-                    className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-amber-50 dark:hover:bg-slate-800"
-                    title={session.fullName}
+                    onClick={() => setShowUserMenu(!showUserMenu)}
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-amber-50 dark:hover:bg-slate-800 transition-colors"
+                    title={displayName}
                   >
-                    <div className="w-8 h-8 bg-gradient-to-r from-blue-400 to-blue-600 rounded-full flex items-center justify-center text-white text-xs font-bold">
-                      {getInitials(session.fullName)}
+                    <div className="w-8 h-8 bg-gradient-to-r from-indigo-400 to-indigo-600 rounded-full flex items-center justify-center text-white text-xs font-bold">
+                      {initials}
                     </div>
-                    <span className="text-sm font-medium truncate max-w-[100px]">
-                      {session.fullName?.split(' ')[0]}
+                    <span className="text-sm font-medium truncate max-w-[120px]">
+                      {displayName.split(' ')[0]}
                     </span>
                     <ChevronDown size={16} className={`transition-transform ${showUserMenu ? 'rotate-180' : ''}`} />
                   </button>
 
                   {/* User Dropdown Menu */}
                   {showUserMenu && (
-                    <div className="absolute right-0 mt-1 w-64 bg-white dark:bg-slate-900 rounded-lg shadow-lg border border-gray-200 dark:border-slate-700 py-2 z-50">
+                    <div className="absolute right-0 mt-2 w-72 bg-white dark:bg-slate-900 rounded-lg shadow-xl border border-gray-200 dark:border-slate-700 py-2 z-50">
                       {/* User Info Header */}
                       <div className="px-4 py-3 border-b border-gray-200 dark:border-slate-700">
-                        <p className="font-semibold text-sm">{session.fullName}</p>
-                        <p className="text-xs text-gray-600 dark:text-gray-400">{session.email}</p>
-                        {session.roles && session.roles.length > 0 && (
-                          <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                            {session.roles.join(', ')}
-                          </p>
-                        )}
+                        <p className="font-semibold text-sm text-gray-900 dark:text-white">{displayName}</p>
+                        <p className="text-xs text-gray-600 dark:text-gray-400">{user.email}</p>
                       </div>
 
                       {/* Menu Items */}
                       <Link
                         href="/dashboard"
-                        className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-slate-800"
+                        className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
                         onClick={() => setShowUserMenu(false)}
                       >
                         <User size={16} />
                         My Dashboard
                       </Link>
 
-                      {/* Other Accounts */}
-                      {otherSessions.length > 0 && (
-                        <>
-                          <div className="border-t border-gray-200 dark:border-slate-700 my-2">
-                            <button
-                              onClick={() => setShowSessionsMenu(!showSessionsMenu)}
-                              className="w-full flex items-center gap-2 px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-slate-800 text-left"
-                            >
-                              <User size={16} />
-                              Other Accounts ({otherSessions.length})
-                              <ChevronDown size={14} className="ml-auto" />
-                            </button>
-
-                            {showSessionsMenu && (
-                              <div className="pl-4 bg-gray-50 dark:bg-slate-800">
-                                {otherSessions.map(s => (
-                                  <button
-                                    key={s.sessionId}
-                                    onClick={() => handleSwitchSession(s.sessionId)}
-                                    className="w-full text-left px-4 py-2 text-sm hover:bg-gray-200 dark:hover:bg-slate-700 flex items-center gap-2"
-                                  >
-                                    <div className="w-6 h-6 bg-gradient-to-r from-green-400 to-green-600 rounded-full flex items-center justify-center text-white text-xs font-bold">
-                                      {getInitials(s.fullName)}
-                                    </div>
-                                    <div className="flex-1">
-                                      <p className="text-xs font-medium">{s.fullName}</p>
-                                      <p className="text-xs text-gray-500">{s.email}</p>
-                                    </div>
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-
-                          <Link
-                            href="/login"
-                            className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-slate-800 text-green-600 dark:text-green-400 border-t border-gray-200 dark:border-slate-700"
-                            onClick={() => setShowUserMenu(false)}
-                          >
-                            <LogIn size={16} />
-                            Add Another Account
-                          </Link>
-                        </>
-                      )}
-
-                      {/* Logout */}
+                      {/* Sign Out */}
                       <button
-                        onClick={handleLogout}
-                        className="w-full flex items-center gap-2 px-4 py-2 text-sm hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400 border-t border-gray-200 dark:border-slate-700"
+                        onClick={handleSignOut}
+                        className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors border-t border-gray-200 dark:border-slate-700"
                       >
                         <LogOut size={16} />
                         Sign Out
@@ -199,14 +165,25 @@ export default function Navbar() {
                   )}
                 </div>
               ) : (
-                // User not signed in - show sign in button
-                <Link
-                  href="/login"
-                  className="hidden sm:flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-medium transition-colors"
-                >
-                  <LogIn size={18} />
-                  Sign In
-                </Link>
+                // User not signed in - show LMS/CMS sign in buttons
+                <div className="hidden sm:flex items-center gap-2">
+                  <Link
+                    href="/lms/auth/login"
+                    className="flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium transition-colors text-sm"
+                    title="Sign in to Learning Management System"
+                  >
+                    <LogIn size={18} />
+                    <span className="hidden lg:inline">LMS</span>
+                  </Link>
+                  <Link
+                    href="/cms/auth/login"
+                    className="hidden lg:flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-medium transition-colors text-sm"
+                    title="Sign in to Content Management System"
+                  >
+                    <LogIn size={18} />
+                    <span className="hidden lg:inline">CMS</span>
+                  </Link>
+                </div>
               )
             ) : null}
 
@@ -245,45 +222,57 @@ export default function Navbar() {
             {/* Mobile Auth Section */}
             {mounted && !loading && (
               <>
-                {session ? (
+                {user ? (
                   <>
-                    <div className="border-t border-amber-200 dark:border-amber-700 my-2 pt-2">
-                      <p className="px-3 py-1 text-xs font-semibold text-gray-600 dark:text-gray-400">
-                        Signed in as {session.fullName}
-                      </p>
+                    <div className="border-t border-amber-200 dark:border-amber-700 my-2 pt-4">
+                      <div className="px-3 py-2 flex items-center gap-3">
+                        <div className="w-10 h-10 bg-gradient-to-r from-indigo-400 to-indigo-600 rounded-full flex items-center justify-center text-white font-bold text-sm">
+                          {initials}
+                        </div>
+                        <div>
+                          <p className="text-sm font-semibold text-gray-900 dark:text-white">{displayName}</p>
+                          <p className="text-xs text-gray-600 dark:text-gray-400">{user.email}</p>
+                        </div>
+                      </div>
                     </div>
                     <Link
                       href="/dashboard"
-                      className="block px-3 py-2 text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800"
+                      className="flex items-center gap-2 px-3 py-2 text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800"
                       onClick={() => setIsOpen(false)}
                     >
+                      <User size={16} />
                       My Dashboard
-                    </Link>
-                    <Link
-                      href="/login"
-                      className="block px-3 py-2 text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800 text-green-600 dark:text-green-400"
-                      onClick={() => setIsOpen(false)}
-                    >
-                      + Add Another Account
                     </Link>
                     <button
                       onClick={() => {
-                        handleLogout();
+                        handleSignOut();
                         setIsOpen(false);
                       }}
-                      className="w-full text-left px-3 py-2 text-sm font-medium hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400"
+                      className="w-full text-left px-3 py-2 text-sm font-medium hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400 flex items-center gap-2"
                     >
+                      <LogOut size={16} />
                       Sign Out
                     </button>
                   </>
                 ) : (
-                  <Link
-                    href="/login"
-                    className="block mt-2 px-3 py-2 rounded-md text-sm font-medium bg-amber-500 text-white hover:bg-amber-600"
-                    onClick={() => setIsOpen(false)}
-                  >
-                    Sign In
-                  </Link>
+                  <>
+                    <div className="border-t border-amber-200 dark:border-amber-700 my-2 pt-2 space-y-2">
+                      <Link
+                        href="/lms/auth/login"
+                        className="block w-full text-center px-3 py-2 rounded-md text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700"
+                        onClick={() => setIsOpen(false)}
+                      >
+                        📚 Sign In to LMS
+                      </Link>
+                      <Link
+                        href="/cms/auth/login"
+                        className="block w-full text-center px-3 py-2 rounded-md text-sm font-medium bg-amber-500 text-white hover:bg-amber-600"
+                        onClick={() => setIsOpen(false)}
+                      >
+                        📊 Sign In to CMS
+                      </Link>
+                    </div>
+                  </>
                 )}
               </>
             )}

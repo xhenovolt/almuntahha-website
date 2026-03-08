@@ -28,13 +28,13 @@ export default function Footer() {
               {orgInfo?.org_description_en || 'Islamic organization dedicated to knowledge and community service'}
             </p>
             <p className="text-sm text-gray-300 mb-2 flex items-center gap-2">
-              <Phone size={16} /> {orgInfo?.phone || '+1 (555) 000-0000'}
+              <Phone size={16} /> {orgInfo?.phone || '+(256) 741 803 803'}
             </p>
             <p className="text-sm text-gray-300 mb-2 flex items-center gap-2">
               <Mail size={16} /> {orgInfo?.email || 'info@almuntahha.org'}
             </p>
             <p className="text-sm text-gray-300 flex items-center gap-2">
-              <MapPin size={16} /> {orgInfo?.address_en || 'Organization Address'}
+              <MapPin size={16} /> {orgInfo?.address_en || 'Bukyaye, Nakalama, Iganga'}
             </p>
           </div>
 
@@ -86,7 +86,7 @@ export default function Footer() {
               )}
             </div>
             <p className="text-sm text-gray-400">
-              WhatsApp: {orgInfo?.whatsapp_number || '+1 (555) 000-0000'}
+              WhatsApp: {orgInfo?.whatsapp_number || '+(256) 741 803 803'}
             </p>
           </div>
         </div>
@@ -94,7 +94,7 @@ export default function Footer() {
         {/* Divider */}
         <div className="border-t border-gray-700 py-8">
           <div className="text-center text-gray-400 text-sm">
-            <p>&copy; 2024 Al-Muntahha. All rights reserved.</p>
+            <p>&copy; {new Date().getFullYear()}  Al-Muntahha. All rights reserved.</p>
             <p className="mt-2">Dedicated to Islamic education and community service</p>
           </div>
         </div>

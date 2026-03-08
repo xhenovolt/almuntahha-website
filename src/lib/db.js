@@ -1,55 +1,50 @@
 import postgres from 'postgres';
 
-// Create a single SQL client instance
-let sql = null;
+/**
+ * Database Connection using postgres.js
+ * Uses DATABASE_URL for direct PostgreSQL connections
+ * Supports template literal queries: sql`SELECT * FROM users WHERE id = ${id}`
+ */
 
-if (!global.sql) {
-  global.sql = postgres(process.env.DATABASE_URL, {
-    ssl: 'require',
-    max: 20,
-    idle_timeout: 30,
-    connect_timeout: 10,
-    statement_timeout: 25000, // 25 seconds for statements
-    query_timeout: 25000, // 25 seconds for queries
-  });
+// Get connection string and clean it up for postgres.js
+let connectionString = process.env.DATABASE_URL;
+
+if (!connectionString) {
+  console.warn('WARNING: DATABASE_URL is not set. Database queries will fail.');
 }
 
-sql = global.sql;
+// Remove channel_binding parameter if present (not supported by postgres.js)
+if (connectionString) {
+  const url = new URL(connectionString);
+  url.searchParams.delete('channel_binding');
+  connectionString = url.toString();
+}
+
+// Parse connection options for Neon
+const sql = connectionString ? postgres(connectionString, {
+  max: 5,                     // Maximum connections in pool
+  idle_timeout: 60,           // Close idle connections after 60 seconds
+  connect_timeout: 60,        // Connection timeout (increased for Neon)
+  prepare: false,             // Disable prepared statements for Neon pooler
+  connection: {
+    application_name: 'almuntahha-lms'
+  },
+  transform: {
+    undefined: null           // Transform undefined to null
+  },
+  onnotice: () => {}          // Suppress notices
+}) : {
+  // Fallback that throws clear error
+  async query() {
+    throw new Error('Database not configured: DATABASE_URL is missing');
+  }
+};
 
 export default sql;
 
-/**
- * Execute a query against the database
- * @param {string} query - SQL query
- * @param {Array} params - Query parameters
- * @returns {Promise<Array>} Query results
- */
-export async function query(sqlQuery, params = []) {
-  try {
-    return await sql(sqlQuery, params);
-  } catch (error) {
-    console.error('Database query error:', error);
-    throw new Error(`Database error: ${error.message}`);
-  }
-}
-
-/**
- * Execute a single row query
- * @param {string} query - SQL query
- * @param {Array} params - Query parameters
- * @returns {Promise<Object>} Single row result
- */
-export async function queryOne(sqlQuery, params = []) {
-  const results = await query(sqlQuery, params);
-  return results.length > 0 ? results[0] : null;
-}
-
-/**
- * Close database connection
- */
-export async function closeConnection() {
-  if (global.sql) {
-    await global.sql.end();
-    global.sql = null;
+// Helper function to close all connections (for graceful shutdown)
+export async function closeDatabase() {
+  if (sql && sql.end) {
+    await sql.end();
   }
 }
