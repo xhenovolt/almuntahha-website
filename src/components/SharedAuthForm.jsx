@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Mail, Lock, Eye, EyeOff, Loader, AlertCircle } from 'lucide-react';
-import { signIn, signInWithGoogle } from '@/lib/supabase-auth';
+import { signIn, signInWithGoogle, getUserProfile } from '@/lib/supabase-auth';
 
 /**
  * SharedAuthForm - Reusable login form for both LMS and CMS
@@ -28,6 +28,22 @@ export default function SharedAuthForm({
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get('redirect') || dashboardPath;
 
+  // Helper function to get role-based dashboard URL
+  const getRoleDashboard = (role) => {
+    // Only apply role-based routing for LMS system
+    if (system !== 'lms') {
+      return dashboardPath;
+    }
+
+    if (['super_admin', 'admin'].includes(role)) {
+      return '/lms/superadmin/dashboard';
+    } else if (['teacher', 'instructor'].includes(role)) {
+      return '/lms/teacher/dashboard';
+    } else {
+      return '/lms/learner/dashboard';
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -43,13 +59,31 @@ export default function SharedAuthForm({
         return;
       }
 
-      // Success - redirect to dashboard or original page
-      console.log('[Login Form] Sign in successful, redirecting to:', redirectUrl);
-      // Use a small delay to ensure session is set
-      setTimeout(() => {
-        router.push(redirectUrl);
-      }, 500);
+      // Get user's role for LMS system to determine correct dashboard
+      let finalRedirectUrl = redirectUrl;
+      
+      if (system === 'lms' && result.user) {
+        try {
+          const profile = await getUserProfile(result.user.id);
+          if (profile?.role) {
+            finalRedirectUrl = getRoleDashboard(profile.role);
+            console.log('[Login Form] User role:', profile.role, '- Redirecting to:', finalRedirectUrl);
+          } else {
+            console.log('[Login Form] No role found in profile, using default redirect');
+          }
+        } catch (error) {
+          console.error('[Login Form] Error fetching user profile:', error);
+          // Continue with default redirect
+        }
+      }
+
+      // Success - redirect to role-based dashboard or original page
+      console.log('[Login Form] Sign in successful, redirecting to:', finalRedirectUrl);
+      
+      // Use window.location for reliable navigation (ensures full page reload with fresh auth state)
+      window.location.href = finalRedirectUrl;
     } catch (err) {
+      console.error('[Login Form] Error during login:', err);
       setError(err.message || 'An error occurred during login');
       setLoading(false);
     }

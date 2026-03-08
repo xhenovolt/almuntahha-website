@@ -276,11 +276,8 @@ export function onAuthStateChange(callback) {
  */
 export async function userHasRole(userId, role) {
   try {
-    const { data, error } = await supabase
-      .rpc('user_has_role', { user_id: userId, role_name: role });
-
-    if (error) throw error;
-    return data;
+    const userRole = await getUserRole(userId);
+    return userRole === role;
   } catch (error) {
     console.error('Error checking user role:', error);
     return false;
@@ -293,10 +290,13 @@ export async function userHasRole(userId, role) {
 export async function getUserRole(userId) {
   try {
     const { data, error } = await supabase
-      .rpc('get_user_role', { user_id: userId });
+      .from('profiles')
+      .select('role')
+      .eq('id', userId)
+      .single();
 
     if (error) throw error;
-    return data;
+    return data?.role || null;
   } catch (error) {
     console.error('Error fetching user role:', error);
     return null;

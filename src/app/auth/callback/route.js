@@ -33,9 +33,40 @@ export async function GET(request) {
 
       console.log('[OAuth Callback] Session established for user:', data.user?.id);
 
-      // Determine redirect destination
-      // Priority: redirect param > /dashboard
-      const redirectTo = redirectParam || '/dashboard';
+      // Get user's role to determine correct dashboard for LMS
+      let redirectTo = redirectParam || '/dashboard';
+      
+      // Check if this is an LMS login by checking if redirect contains /lms
+      const isLMSLogin = redirectTo.includes('/lms') || requestUrl.origin.includes('/lms');
+      
+      if (isLMSLogin && data.user) {
+        try {
+          // Get user role from profiles table
+          const { data: profile, error: profileError } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', data.user.id)
+            .single();
+
+          if (!profileError && profile?.role) {
+            const role = profile.role;
+            console.log('[OAuth Callback] User role:', role);
+            
+            // Determine role-based dashboard
+            if (['super_admin', 'admin'].includes(role)) {
+              redirectTo = '/lms/superadmin/dashboard';
+            } else if (['teacher', 'instructor'].includes(role)) {
+              redirectTo = '/lms/teacher/dashboard';
+            } else {
+              redirectTo = '/lms/learner/dashboard';
+            }
+          }
+        } catch (roleError) {
+          console.error('[OAuth Callback] Error fetching user role:', roleError);
+          // Continue with default redirect
+        }
+      }
+
       console.log('[OAuth Callback] Redirecting to:', redirectTo);
 
       // Successful authentication - redirect to the requested page

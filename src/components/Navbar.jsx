@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Menu, X, Moon, Sun, LogOut, User, LogIn, ChevronDown } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { getCurrentAuthUser, signOut as supabaseSignOut } from '@/lib/supabase-auth';
@@ -13,6 +14,10 @@ export default function Navbar() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const { theme, setTheme } = useTheme();
+  const pathname = usePathname();
+
+  // Check if we're in LMS context
+  const isLMSContext = pathname?.startsWith('/lms/');
 
   // Check auth state on mount
   useEffect(() => {
@@ -84,26 +89,28 @@ export default function Navbar() {
           </Link>
 
           {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center gap-1">
-            <Link href="/" className="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
-              Home
-            </Link>
-            <Link href="/about" className="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
-              About
-            </Link>
-            <Link href="/programs" className="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
-              Programs
-            </Link>
-            <Link href="/courses" className="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
-              Courses
-            </Link>
-            <Link href="/donate" className="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
-              Donate
-            </Link>
-            <Link href="/contact" className="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
-              Contact
-            </Link>
-          </div>
+          {!isLMSContext && (
+            <div className="hidden md:flex items-center gap-1">
+              <Link href="/" className="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
+                Home
+              </Link>
+              <Link href="/about" className="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
+                About
+              </Link>
+              <Link href="/programs" className="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
+                Programs
+              </Link>
+              <Link href="/courses" className="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
+                Courses
+              </Link>
+              <Link href="/donate" className="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
+                Donate
+              </Link>
+              <Link href="/contact" className="px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
+                Contact
+              </Link>
+            </div>
+          )}
 
           {/* Right Side */}
           <div className="flex items-center gap-4">
@@ -200,24 +207,28 @@ export default function Navbar() {
         {/* Mobile Navigation */}
         {isOpen && (
           <div className="md:hidden pb-4 border-t border-amber-200 dark:border-amber-700">
-            <Link href="/" className="block px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
-              Home
-            </Link>
-            <Link href="/about" className="block px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
-              About
-            </Link>
-            <Link href="/programs" className="block px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
-              Programs
-            </Link>
-            <Link href="/courses" className="block px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
-              Courses
-            </Link>
-            <Link href="/donate" className="block px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
-              Donate
-            </Link>
-            <Link href="/contact" className="block px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
-              Contact
-            </Link>
+            {!isLMSContext && (
+              <>
+                <Link href="/" className="block px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
+                  Home
+                </Link>
+                <Link href="/about" className="block px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
+                  About
+                </Link>
+                <Link href="/programs" className="block px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
+                  Programs
+                </Link>
+                <Link href="/courses" className="block px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
+                  Courses
+                </Link>
+                <Link href="/donate" className="block px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
+                  Donate
+                </Link>
+                <Link href="/contact" className="block px-3 py-2 rounded-md text-sm font-medium hover:bg-amber-50 dark:hover:bg-slate-800">
+                  Contact
+                </Link>
+              </>
+            )}
 
             {/* Mobile Auth Section */}
             {mounted && !loading && (
